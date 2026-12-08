@@ -6,7 +6,7 @@ A aplicação é uma loja simples com carrinho de compras. O cabeçalho, a lista
 
 ## Como rodar
 
-Requisitos: Git e Node.js 20 ou superior.
+Requisitos: Git e Node.js 20.19 ou mais recente (exigência do Vite 8).
 
 ```bash
 git clone https://github.com/msmendes-impacta/demo-zustand.git

@@ -182,9 +182,9 @@ const incrementar = useContadorStore((state) =&gt; state.incrementar)</code></pr
 
 <p style="text-align:center;font-family:'Segoe UI',sans-serif;font-size:11.5pt"><a href="https://github.com/msmendes-impacta/demo-zustand" style="color:#23306b">https://github.com/msmendes-impacta/demo-zustand</a></p>
 
-<p>Para ler o código não é preciso instalar nada: o próprio site do GitHub mostra os arquivos, e o <code>README.md</code> resume o projeto e o que observar na tela. O histórico de commits foi separado por etapa (configuração inicial, store, contador de renderizações, uso fora do React, interface e documentação), o que permite acompanhar a construção na ordem em que este documento a explica.</p>
+<p>Para ler o código não é preciso instalar nada: o próprio site do GitHub mostra os arquivos, e o <code>README.md</code> resume o projeto e o que observar na tela. O histórico de commits foi separado por etapa (configuração inicial, store, contador de renderizações, uso fora do React, interface e documentação), o que permite acompanhar a construção passo a passo.</p>
 
-<p>Para executar localmente, é preciso ter o Git e o Node.js 20 ou superior instalados. No terminal:</p>
+<p>Para executar localmente, é preciso ter o Git e o Node.js instalados, na versão 20.19 ou mais recente (exigência do Vite 8). No terminal:</p>
 
 <div class="snippet"><pre><code>git clone https://github.com/msmendes-impacta/demo-zustand.git
 cd demo-zustand
@@ -261,13 +261,15 @@ export const selectTotal = (state) =&gt;
 </div>
 <div>
 <div class="snippet"><div class="file">src/components/ProductCard.jsx</div>
-<pre><code>export default function ProductCard({ product }) {
-  const addItem =
-    useCartStore((state) =&gt; state.addItem)
+<pre><code>export default function ProductCard(
+  { product }
+) {
+  const addItem = useCartStore(
+    (state) =&gt; state.addItem
+  )
+  const add = () =&gt; addItem(product)
   return (
-    &lt;button onClick={() =&gt; addItem(product)}&gt;
-      Adicionar
-    &lt;/button&gt;
+    &lt;button onClick={add}&gt;Adicionar&lt;/button&gt;
   )
 }</code></pre></div>
 </div>
@@ -275,9 +277,9 @@ export const selectTotal = (state) =&gt;
 
 <p>(Os trechos acima foram resumidos; os arquivos completos também mostram nome, preço e o contador de renderizações.)</p>
 
+<div class="snippet">
 <p>O <code>App</code>, por sua vez, só monta o layout:</p>
-
-<div class="snippet"><div class="file">src/App.jsx</div>
+<div><div class="file">src/App.jsx</div>
 <pre><code>export default function App() {
   return (
     &lt;div className="app"&gt;
@@ -289,6 +291,7 @@ export const selectTotal = (state) =&gt;
     &lt;/div&gt;
   )
 }</code></pre></div>
+</div>
 
 <p>Com prop drilling, o <code>App</code> teria de declarar o estado do carrinho e repassar <code>items</code> e as funções de alteração para <code>Header</code>, <code>ProductList</code> e <code>CartPanel</code>, e cada um deles repassaria de novo para os filhos. O <code>Header</code> receberia dados de carrinho só para entregá-los ao <code>CartBadge</code>.</p>
 
