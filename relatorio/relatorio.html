@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Gestão de Estado no Cliente com Zustand</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 11pt; line-height: 1.55; color: #1d2129; margin: 0;
+  }
+  h1, h2, h3, .cover, figcaption, table, .meta { font-family: 'Segoe UI', system-ui, sans-serif; }
+  h2 { font-size: 15pt; margin: 26px 0 8px; color: #23306b; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 0 0 9px; text-align: justify; hyphens: auto; }
+  code { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 9.5pt; background: #f1f2f6; padding: 0 3px; border-radius: 3px; }
+  pre {
+    font-family: Consolas, 'Cascadia Mono', monospace; font-size: 8.8pt; line-height: 1.45;
+    background: #f6f7fa; border: 1px solid #dfe2ea; border-left: 3px solid #4b5bdc;
+    padding: 10px 12px; margin: 8px 0 12px; white-space: pre-wrap; break-inside: avoid;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .c { color: #6b7280; }
+  .snippet { break-inside: avoid; }
+  .file { font-family: 'Segoe UI', sans-serif; font-size: 8.5pt; color: #4b5bdc; margin: 10px 0 -4px; }
+  figure { margin: 12px 0 16px; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #e1e3ea; }
+  figcaption { font-size: 9pt; color: #555c6b; margin-top: 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.3pt; margin: 8px 0 14px; break-inside: avoid; }
+  th, td { border: 1px solid #d8dbe3; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef0fa; }
+  table.breakable { break-inside: auto; }
+  table.breakable tr { break-inside: avoid; }
+  ul, ol { margin: 0 0 10px; padding-left: 22px; }
+  li { margin-bottom: 4px; }
+
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+  .cover .top { font-size: 11pt; color: #555c6b; letter-spacing: .3px; }
+  .cover h1 { font-size: 30pt; line-height: 1.15; margin: 0 0 14px; color: #23306b; }
+  .cover .sub { font-size: 14pt; color: #444a57; margin: 0; }
+  .cover .bar { width: 70px; height: 5px; background: #4b5bdc; margin-bottom: 22px; }
+  .cover .bottom { font-size: 10.5pt; line-height: 1.7; color: #333; }
+
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 14px 0 6px; font-family: 'Segoe UI', sans-serif; font-size: 8.8pt; }
+  .flow .step { flex: 1; border: 1px solid #c9cdea; background: #f3f4fd; border-radius: 6px; padding: 8px; text-align: center; }
+  .flow .step b { display: block; color: #23306b; margin-bottom: 3px; font-size: 9.3pt; }
+  .flow .arrow { width: 18px; display: flex; align-items: center; justify-content: center; color: #4b5bdc; font-size: 14pt; }
+  .two { display: flex; gap: 14px; }
+  .two > * { flex: 1; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="top">MBA em Engenharia de Software · Intelligent Web Development</div>
+  <div>
+    <div class="bar"></div>
+    <h1>Gestão de Estado no Cliente com Zustand</h1>
+    <p class="sub">Como a biblioteca funciona e como ela foi aplicada em um projeto demo em React</p>
+  </div>
+  <div class="bottom">
+    Atividade: Gestão de Estado do Cliente (referente ao slide 30 da Aula 02)<br>
+    Professor: Emilio Murta Resende<br>
+    Integrantes: Matheus Mendes (RA 2602693) e Nicoli Ferreira (RA 2602672)<br>
+    Repositório: github.com/msmendes-impacta/demo-zustand<br>
+    Dezembro de 2026
+  </div>
+</section>
+
+<h2>1. Ponto de partida</h2>
+
+<p>Na Aula 02 vimos que, em React, o estado de uma aplicação pode ficar em dois lugares. Há o estado local, que pertence a um único componente e é gerenciado com <code>useState</code> ou <code>useReducer</code>, e há o estado compartilhado, usado por vários componentes ao mesmo tempo. Para o segundo caso, o slide 30 lista a Context API, nativa do React, e um conjunto de bibliotecas externas: Zustand, Recoil, Jotai, Redux e MobX.</p>
+
+<figure>
+  <img src="img/slide30-gestao-estado.jpg" style="width: 82%">
+  <figcaption>Figura 1. Alternativas de gestão de estado em React (slide 30 da Aula 02).</figcaption>
+</figure>
+
+<p>O motivo para existir essa segunda categoria aparece no slide 29. Quando o dado mora no componente do topo e precisa chegar a um componente lá embaixo, ele tem de ser repassado por props a cada nível intermediário, inclusive por componentes que não usam aquele dado para nada. Isso é o <em>prop drilling</em>. Um gerenciador de estado tira o dado da árvore e deixa que cada componente o acesse diretamente.</p>
+
+<figure>
+  <img src="img/slide29-prop-drilling.jpg" style="width: 74%">
+  <figcaption>Figura 2. Prop drilling e gerenciador de estado (slide 29 da Aula 02).</figcaption>
+</figure>
+
+<p>Das bibliotecas do slide, o grupo escolheu o Zustand. Ele resolve o mesmo problema que o Redux com bem menos código de infraestrutura, não exige envolver a aplicação em um Provider e tem uma API pequena o bastante para ser explicada por completo neste material.</p>
+
+<h2>2. Como o Zustand funciona</h2>
+
+<h3>2.1 A store</h3>
+
+<p>Tudo no Zustand gira em torno da <em>store</em>: um objeto JavaScript que vive fora da árvore de componentes e guarda, juntos, o estado e as funções que o alteram. Ela é criada com a função <code>create</code>, que recebe uma função de configuração. Essa função recebe <code>set</code> (para alterar o estado) e <code>get</code> (para ler o estado atual dentro de uma ação) e devolve o objeto inicial.</p>
+
+<pre><code>import { create } from 'zustand'
+
+const useContadorStore = create((set) =&gt; ({
+  valor: 0,
+  incrementar: () =&gt; set((state) =&gt; ({ valor: state.valor + 1 })),
+  zerar: () =&gt; set({ valor: 0 }),
+}))</code></pre>
+
+<p>O retorno de <code>create</code> é um hook. Qualquer componente que o chame passa a ter acesso à store, em qualquer ponto da árvore. Não existe Provider nem prop intermediária.</p>
+
+<p>O <code>set</code> faz uma mesclagem rasa: o objeto devolvido é combinado com o estado anterior, e só as chaves informadas mudam. As atualizações devem ser imutáveis, como no <code>useState</code>, ou seja, cria-se um novo array ou objeto em vez de alterar o existente. É essa troca de referência que permite à biblioteca perceber que algo mudou.</p>
+
+<h3>2.2 Seletores e assinatura</h3>
+
+<p>Ao usar o hook, o componente informa um <em>seletor</em>: uma função que recebe o estado inteiro e devolve só a parte que interessa.</p>
+
+<pre><code>const valor = useContadorStore((state) =&gt; state.valor)
+const incrementar = useContadorStore((state) =&gt; state.incrementar)</code></pre>
+
+<p>Esse detalhe define o desempenho da aplicação. Por baixo dos panos, o hook usa o <code>useSyncExternalStore</code>, API do próprio React feita para conectar componentes a fontes de dados externas. O ciclo de uma atualização é o seguinte:</p>
+
+<figure style="margin-top:10px">
+<div class="flow">
+  <div class="step"><b>1. Ação</b>O usuário clica e o componente chama uma ação da store.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>2. set()</b>A store gera o novo estado e avisa todos os assinantes.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>3. Seletor</b>Cada componente roda o seu seletor sobre o novo estado.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>4. Comparação</b>O resultado é comparado com o anterior via <code>Object.is</code>.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>5. Render</b>Só re-renderiza quem teve o valor selecionado alterado.</div>
+</div>
+<figcaption>Figura 3. Ciclo de atualização de uma store Zustand.</figcaption>
+</figure>
+
+<p>Na prática, um componente que seleciona só a quantidade de itens do carrinho não re-renderiza quando muda o preço de um item, desde que a quantidade continue igual. As funções (ações) da store mantêm a mesma referência durante toda a vida da aplicação, então um componente que seleciona apenas uma ação nunca re-renderiza por causa da store.</p>
+
+<p>Esse é o principal ganho em relação à Context API. Com Context, todo componente que consome o contexto re-renderiza sempre que o valor do Provider muda, mesmo que use só uma parte dele. Contornar isso exige dividir o estado em vários contextos ou recorrer a memorização manual.</p>
+
+<h3>2.3 Acesso fora do React e middlewares</h3>
+
+<p>Como a store não depende de componentes, ela também pode ser usada em código JavaScript comum, como serviços, funções utilitárias ou interceptadores de requisições HTTP. O hook expõe <code>getState()</code>, <code>setState()</code> e <code>subscribe()</code> para isso.</p>
+
+<p>Funcionalidades extras entram como <em>middlewares</em>, funções que envolvem a configuração da store. Os mais comuns são o <code>persist</code>, que salva o estado no <code>localStorage</code> (ou em outro armazenamento) e o restaura ao abrir a página, e o <code>devtools</code>, que conecta a store à extensão Redux DevTools do navegador.</p>
+
+<h3>2.4 Comparação com as outras opções do slide</h3>
+
+<table>
+  <tr><th style="width:17%">Opção</th><th style="width:30%">Onde o estado fica</th><th>Quando faz sentido</th></tr>
+  <tr><td>useState / useReducer</td><td>Dentro de um componente</td><td>Estado que só um componente (ou ele e seus filhos diretos) usa: campo de formulário, modal aberto ou fechado.</td></tr>
+  <tr><td>Context API</td><td>Em um Provider na árvore</td><td>Dados que mudam pouco e são lidos por muitos componentes, como tema, idioma ou usuário logado. Toda mudança re-renderiza todos os consumidores.</td></tr>
+  <tr><td>Zustand</td><td>Em uma store externa, acessada por hook</td><td>Estado compartilhado que muda com frequência e precisa de controle fino de re-renderização, com pouco código.</td></tr>
+  <tr><td>Redux (Toolkit)</td><td>Em uma store externa, alterada por actions e reducers</td><td>Aplicações grandes que se beneficiam de um fluxo mais rígido e padronizado, com histórico de actions e ferramentas de depuração maduras.</td></tr>
+  <tr><td>Jotai / Recoil</td><td>Em "átomos" independentes</td><td>Estado muito fragmentado, em que cada pedaço é lido por componentes diferentes.</td></tr>
+  <tr><td>MobX</td><td>Em objetos observáveis</td><td>Equipes que preferem um modelo reativo e mutável, mais próximo da orientação a objetos.</td></tr>
+</table>
+
+<h2>3. O projeto demo</h2>
+
+<p>Para mostrar a biblioteca funcionando, o grupo construiu uma loja virtual simples com carrinho de compras, usando React 19, Vite e Zustand 5. O carrinho foi escolhido porque é o exemplo clássico de estado compartilhado: o mesmo dado aparece no cabeçalho (quantidade de itens), na lista de produtos (que adiciona itens) e no painel lateral (itens, quantidades e total). Em uma implementação sem gerenciador, esse estado teria de morar no <code>App</code> e descer por props até cada ponto.</p>
+
+<figure>
+  <img src="img/demo-carrinho.png" style="width: 100%">
+  <figcaption>Figura 4. Tela do demo após adicionar três itens. Os selos amarelos indicam quantas vezes cada componente foi renderizado.</figcaption>
+</figure>
+
+<p>Cada componente exibe um selo "renders: N" com o número de vezes que foi renderizado. Esse contador não faz parte de uma loja real; foi incluído para tornar visível o efeito dos seletores descrito na seção 2.2.</p>
+
+<p>O código está organizado assim:</p>
+
+<pre><code>src/
+├── store/useCartStore.js   <span class="c">estado, ações, seletores e persist do carrinho</span>
+├── services/checkout.js    <span class="c">uso da store fora de componentes React</span>
+├── data/products.js        <span class="c">catálogo fixo de produtos</span>
+├── components/
+│   ├── Header.jsx          <span class="c">não lê o carrinho</span>
+│   ├── CartBadge.jsx       <span class="c">lê só a quantidade de itens</span>
+│   ├── ProductList.jsx / ProductCard.jsx   <span class="c">o card lê só a ação addItem</span>
+│   ├── CartPanel.jsx       <span class="c">lê a lista de itens</span>
+│   ├── CartItem.jsx        <span class="c">lê as ações changeQty e removeItem</span>
+│   └── CartSummary.jsx     <span class="c">lê só o total</span>
+└── App.jsx                 <span class="c">monta o layout, sem estado e sem props de carrinho</span></code></pre>
+
+<h3>3.1 Repositório, acesso e execução</h3>
+
+<p>O código completo está em um repositório público no GitHub:</p>
+
+<p style="text-align:center;font-family:'Segoe UI',sans-serif;font-size:11.5pt"><a href="https://github.com/msmendes-impacta/demo-zustand" style="color:#23306b">https://github.com/msmendes-impacta/demo-zustand</a></p>
+
+<p>Para ler o código não é preciso instalar nada: o próprio site do GitHub mostra os arquivos, e o <code>README.md</code> resume o projeto e o que observar na tela. O histórico de commits foi separado por etapa (configuração inicial, store, contador de renderizações, uso fora do React, interface e documentação), o que permite acompanhar a construção na ordem em que este documento a explica.</p>
+
+<p>Para executar localmente, é preciso ter o Git e o Node.js 20 ou superior instalados. No terminal:</p>
+
+<div class="snippet"><pre><code>git clone https://github.com/msmendes-impacta/demo-zustand.git
+cd demo-zustand
+npm install       <span class="c"># baixa React, Vite e Zustand</span>
+npm run dev       <span class="c"># sobe o servidor de desenvolvimento</span></code></pre></div>
+
+<p>O Vite mostra no terminal o endereço da aplicação, normalmente <code>http://localhost:5173</code>. Quem não usa Git pode baixar o projeto pelo botão "Code" → "Download ZIP" no GitHub, descompactar e rodar os dois comandos <code>npm</code> dentro da pasta. Para gerar a versão de produção, os comandos são <code>npm run build</code> e <code>npm run preview</code>.</p>
+
+
+<h2>4. Como a estratégia foi implementada</h2>
+
+<h3>4.1 A store do carrinho</h3>
+
+<p>Todo o comportamento do carrinho está em um único arquivo. O estado é um array <code>items</code>, e as ações descrevem as operações de negócio: adicionar, alterar quantidade, remover e esvaziar. Os componentes não sabem como o array é montado; só chamam as ações.</p>
+
+<div class="snippet"><div class="file">src/store/useCartStore.js</div>
+<pre><code>export const useCartStore = create(
+  persist(
+    (set) =&gt; ({
+      items: [], <span class="c">// [{ id, name, price, emoji, qty }]</span>
+
+      addItem: (product) =&gt;
+        set((state) =&gt; {
+          const existing = state.items.find((i) =&gt; i.id === product.id)
+          if (existing) {
+            return { items: state.items.map((i) =&gt;
+              i.id === product.id ? { ...i, qty: i.qty + 1 } : i) }
+          }
+          return { items: [...state.items, { ...product, qty: 1 }] }
+        }),
+
+      changeQty: (id, delta) =&gt; set((state) =&gt; ({ items: state.items
+        .map((i) =&gt; (i.id === id ? { ...i, qty: i.qty + delta } : i))
+        .filter((i) =&gt; i.qty &gt; 0) })),
+
+      removeItem: (id) =&gt;
+        set((state) =&gt; ({ items: state.items.filter((i) =&gt; i.id !== id) })),
+
+      clear: () =&gt; set({ items: [] }),
+    }),
+    { name: 'demo-zustand-cart' }, <span class="c">// chave no localStorage</span>
+  ),
+)</code></pre></div>
+
+<p>Todas as ações devolvem um array novo (com <code>map</code>, <code>filter</code> ou espalhamento) em vez de alterar o existente. Isso segue a regra de imutabilidade da seção 2.1. O <code>create</code> está envolvido pelo middleware <code>persist</code>, e é por isso que o carrinho continua preenchido depois de recarregar a página.</p>
+
+<h3>4.2 Seletores derivados</h3>
+
+<p>Quantidade total e valor total não são guardados na store; são calculados a partir de <code>items</code> por dois seletores exportados do mesmo arquivo. Guardar esses valores obrigaria a mantê-los em sincronia a cada ação. Calculados, eles nunca ficam desatualizados.</p>
+
+<pre><code>export const selectCount = (state) =&gt;
+  state.items.reduce((sum, i) =&gt; sum + i.qty, 0)
+
+export const selectTotal = (state) =&gt;
+  state.items.reduce((sum, i) =&gt; sum + i.qty * i.price, 0)</code></pre>
+
+<p>Como os dois devolvem números, a comparação com <code>Object.is</code> funciona sem nenhum cuidado extra: se a quantidade continua 3, o componente não re-renderiza.</p>
+
+<h3>4.3 Componentes consumindo só o que precisam</h3>
+
+<p>O <code>CartBadge</code> fica dentro do <code>Header</code>, enquanto o <code>ProductCard</code> fica dentro da <code>ProductList</code>. São ramos diferentes da árvore, e nenhum dos dois recebe props do carrinho.</p>
+
+<div class="two">
+<div>
+<div class="snippet"><div class="file">src/components/CartBadge.jsx</div>
+<pre><code>export default function CartBadge() {
+  const count = useCartStore(selectCount)
+  return (
+    &lt;div className="cart-badge"&gt;
+      Carrinho: &lt;strong&gt;{count}&lt;/strong&gt;
+    &lt;/div&gt;
+  )
+}</code></pre></div>
+</div>
+<div>
+<div class="snippet"><div class="file">src/components/ProductCard.jsx</div>
+<pre><code>export default function ProductCard({ product }) {
+  const addItem =
+    useCartStore((state) =&gt; state.addItem)
+  return (
+    &lt;button onClick={() =&gt; addItem(product)}&gt;
+      Adicionar
+    &lt;/button&gt;
+  )
+}</code></pre></div>
+</div>
+</div>
+
+<p>(Os trechos acima foram resumidos; os arquivos completos também mostram nome, preço e o contador de renderizações.)</p>
+
+<p>O <code>App</code>, por sua vez, só monta o layout:</p>
+
+<div class="snippet"><div class="file">src/App.jsx</div>
+<pre><code>export default function App() {
+  return (
+    &lt;div className="app"&gt;
+      &lt;Header /&gt;
+      &lt;main className="layout"&gt;
+        &lt;ProductList /&gt;
+        &lt;CartPanel /&gt;
+      &lt;/main&gt;
+    &lt;/div&gt;
+  )
+}</code></pre></div>
+
+<p>Com prop drilling, o <code>App</code> teria de declarar o estado do carrinho e repassar <code>items</code> e as funções de alteração para <code>Header</code>, <code>ProductList</code> e <code>CartPanel</code>, e cada um deles repassaria de novo para os filhos. O <code>Header</code> receberia dados de carrinho só para entregá-los ao <code>CartBadge</code>.</p>
+
+<h3>4.4 Uso fora do React</h3>
+
+<p>O botão "Finalizar pedido" chama uma função comum, que não é componente nem hook. Ela lê o estado com <code>getState()</code>, monta o pedido e limpa o carrinho.</p>
+
+<div class="snippet"><div class="file">src/services/checkout.js</div>
+<pre><code>export function checkout() {
+  const state = useCartStore.getState()
+  if (state.items.length === 0) return null
+
+  const order = {
+    number: Math.floor(Math.random() * 90000) + 10000,
+    items: state.items.length,
+    total: selectTotal(state),
+  }
+  <span class="c">// Aqui entraria o POST para a API de pedidos.</span>
+  state.clear()
+  return order
+}</code></pre></div>
+
+<p>Com <code>useState</code> ou Context isso não seria possível, já que esses estados só existem dentro de componentes. Em um sistema real, é por esse caminho que um interceptador HTTP leria o token de autenticação guardado em uma store, por exemplo.</p>
+
+<p>O mesmo projeto também usa estado local onde ele basta: o <code>CartSummary</code> guarda o último pedido confirmado com <code>useState</code>, porque nenhum outro componente precisa dessa informação. Uma biblioteca de estado global não substitui o estado local; as duas coisas convivem, como mostra a própria divisão do slide 30.</p>
+
+<h2>5. Como a estratégia e o demo se ligam</h2>
+
+<p>A tabela abaixo relaciona cada conceito da seção 2 com o ponto do código em que ele aparece e com o que dá para observar ao usar a aplicação.</p>
+
+<table class="breakable">
+  <tr><th style="width:24%">Conceito</th><th style="width:30%">Onde está no demo</th><th>O que se observa</th></tr>
+  <tr><td>Store fora da árvore, sem Provider</td><td><code>useCartStore.js</code>; <code>main.jsx</code> e <code>App.jsx</code> sem Provider</td><td>Componentes em ramos diferentes (Header e ProductList) compartilham o mesmo carrinho.</td></tr>
+  <tr><td>Fim do prop drilling (slide 29)</td><td><code>App.jsx</code> e <code>Header.jsx</code></td><td>Nenhum componente recebe ou repassa props de carrinho.</td></tr>
+  <tr><td>Ações e atualização imutável</td><td><code>addItem</code>, <code>changeQty</code>, <code>removeItem</code>, <code>clear</code></td><td>Botões "Adicionar", "+", "−", "remover" e "Esvaziar carrinho".</td></tr>
+  <tr><td>Seletores e re-render seletivo</td><td><code>selectCount</code>, <code>selectTotal</code>, seletor de ação no card</td><td>Selos "renders": só os componentes que leem o carrinho aumentam.</td></tr>
+  <tr><td>Estado derivado</td><td><code>selectCount</code> e <code>selectTotal</code></td><td>Badge e total sempre corretos, sem campos extras na store.</td></tr>
+  <tr><td>Acesso fora do React</td><td><code>services/checkout.js</code></td><td>"Finalizar pedido" limpa o carrinho em todos os componentes.</td></tr>
+  <tr><td>Middleware <code>persist</code></td><td><code>persist(..., { name })</code></td><td>Ao recarregar a página, o carrinho continua preenchido.</td></tr>
+  <tr><td>Convivência com estado local</td><td><code>useState</code> em <code>CartSummary.jsx</code></td><td>A mensagem do último pedido não passa pela store.</td></tr>
+</table>
+
+<h3>5.1 Medição das re-renderizações</h3>
+
+<p>Para conferir o comportamento descrito na seção 2.2, o grupo abriu a aplicação com o carrinho vazio e clicou três vezes em "Adicionar" (uma vez no caderno e duas no fone de ouvido). Os contadores ficaram assim:</p>
+
+<table>
+  <tr><th>Componente</th><th>O que seleciona da store</th><th style="width:16%">Renders no início</th><th style="width:16%">Após 3 cliques</th></tr>
+  <tr><td>App</td><td>nada</td><td>1</td><td>1</td></tr>
+  <tr><td>Header</td><td>nada</td><td>1</td><td>1</td></tr>
+  <tr><td>ProductCard (cada um dos 6)</td><td>a ação <code>addItem</code></td><td>1</td><td>1</td></tr>
+  <tr><td>CartBadge</td><td><code>selectCount</code></td><td>1</td><td>4</td></tr>
+  <tr><td>CartPanel</td><td><code>items</code></td><td>1</td><td>4</td></tr>
+  <tr><td>CartSummary</td><td><code>selectTotal</code></td><td>1</td><td>4</td></tr>
+</table>
+
+<p>Os seis cards que disparam as alterações não foram renderizados de novo nenhuma vez, e o mesmo vale para o <code>Header</code>, que é o pai do <code>CartBadge</code>. Já os três componentes que leem o carrinho foram renderizados uma vez por clique. O <code>CartSummary</code> tem um detalhe: ele é filho do <code>CartPanel</code>, então também re-renderiza quando o pai re-renderiza, independentemente do próprio seletor. Isso é comportamento padrão do React, não do Zustand, e poderia ser evitado com <code>React.memo</code> se o componente fosse custoso.</p>
+
+<p>Em uma versão com prop drilling, o estado estaria no <code>App</code>, e, sem otimizações como <code>React.memo</code>, cada clique re-renderizaria a aplicação inteira, incluindo o <code>Header</code> e os seis cards.</p>
+
+<h2>6. Cuidados e limitações</h2>
+
+<p>O seletor precisa devolver um valor estável. Se ele montar um objeto novo a cada chamada, como <code>(s) =&gt; ({ items: s.items, clear: s.clear })</code>, a comparação por <code>Object.is</code> sempre indica mudança. Na versão 5 da biblioteca isso pode gerar um laço infinito de renderização. A saída é selecionar cada campo separadamente, como no demo, ou usar o utilitário <code>useShallow</code>, que compara o objeto campo a campo.</p>
+
+<p>Por ser global, a store também persiste entre testes automatizados. É preciso reiniciá-la antes de cada teste, por exemplo com <code>useCartStore.setState({ items: [] })</code>.</p>
+
+<p>O Zustand é indicado para estado de interface e de sessão do usuário. Dados vindos de uma API, com cache, recarregamento e invalidação, costumam ficar melhor em bibliotecas específicas para estado de servidor, como TanStack Query ou SWR. Misturar as duas responsabilidades na mesma store tende a gerar código de controle de carregamento e erro escrito à mão.</p>
+
+<p>Por fim, a liberdade da biblioteca tem um custo em equipes grandes. O Redux impõe uma estrutura (actions, reducers, slices) que deixa o código parecido entre projetos; no Zustand, essa padronização depende de convenções que a própria equipe precisa definir, como uma store por domínio e seletores sempre exportados junto da store.</p>
+
+<h2>7. Considerações finais</h2>
+
+<p>O demo mostrou na prática a diferença entre as duas metades do slide 29. O estado do carrinho saiu do componente raiz e passou para uma store, e cada componente passou a declarar, pelo seletor, exatamente o que consome. O resultado foi um <code>App</code> sem estado nem props de repasse, um <code>Header</code> que não sabe que o carrinho existe e re-renderizações restritas aos componentes afetados, o que foi confirmado pelos contadores.</p>
+
+<p>Para o grupo, a principal lição é que a escolha da estratégia depende do alcance do dado. Se só um componente usa o dado, <code>useState</code> resolve. Se vários componentes distantes leem e alteram o mesmo dado com frequência, uma store como a do Zustand evita prop drilling e re-renderizações desnecessárias, com pouca estrutura adicional.</p>
+
+<h2>Referências</h2>
+
+<ul style="font-size:10pt">
+  <li>BANKS, Alex; PORCELLO, Eve. <em>Learning React</em>. O'Reilly.</li>
+  <li>RESENDE, Emilio Murta. <em>Intelligent Web Development, Aula 2: Design, REST, Gestão de Estado</em>. Slides de aula.</li>
+  <li>MENDES, Matheus; FERREIRA, Nicoli. <em>demo-zustand</em>. Repositório do projeto demo. Disponível em: https://github.com/msmendes-impacta/demo-zustand.</li>
+  <li>PMNDRS. <em>Zustand</em>. Repositório e documentação oficial. Disponível em: https://github.com/pmndrs/zustand e https://zustand.docs.pmnd.rs.</li>
+  <li>REACT. <em>useSyncExternalStore</em>. Documentação oficial. Disponível em: https://react.dev/reference/react/useSyncExternalStore.</li>
+  <li>REACT. <em>Passing Data Deeply with Context</em>. Documentação oficial. Disponível em: https://react.dev/learn/passing-data-deeply-with-context.</li>
+</ul>
+
+</body>
+</html>
